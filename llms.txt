@@ -1,20 +1,20 @@
 # @wthek/koa-middleware
 
-> Production-safe Koa error-handling middleware for `http-error-kit`.
+> Koa error-handling middleware for `http-error-kit` 2.x. Koa 2 and 3.
 
 ## Overview
-`@wthek/koa-middleware` catches `KitHttpError` and `KitGeneralError` instances thrown in Koa downstream middleware and routes, automatically setting the HTTP status code and serializing the error into a structured JSON payload. It respects Koa's onion architecture, guards against header-sent errors (`ctx.headerSent`), provides configurable logging, optionally emits Koa `error` events for central telemetry, and handles unknown exceptions.
+`@wthek/koa-middleware` answers `http-error-kit` errors (`KitHttpError`, `KitGeneralError`) thrown in downstream Koa middleware and routes with the error's status code, headers and JSON body. Problem Details bodies are sent as `application/problem+json`. With `handleUnknownErrors`, other errors are answered too: a 4xx `status` (`ctx.throw(400)`, body parsers) is kept, anything else becomes a 500 that reveals nothing. Errors it doesn't answer, errors after the response started and `throw null` are rethrown to Koa, so a request never hangs. `KitKoaNotFoundHandler()` answers unknown routes with a kit 404.
 
 ## Installation
 ```bash
-npm install @wthek/koa-middleware http-error-kit http-response-status-code
+npm install @wthek/koa-middleware http-error-kit
 ```
 
 ## Quick Start
 ```typescript
 import Koa from "koa";
-import { KitKoaMiddleware } from "@wthek/koa-middleware";
-import { BadRequestError, NotFoundError } from "http-error-kit";
+import { KitKoaMiddleware, KitKoaNotFoundHandler } from "@wthek/koa-middleware";
+import { BadRequestError } from "http-error-kit";
 
 const app = new Koa();
 
@@ -24,11 +24,14 @@ KitKoaMiddleware(app, { log: true, handleUnknownErrors: true, emitAppError: true
 // Pattern 2: Standard Koa app.use()
 // app.use(KitKoaMiddleware({ log: true, handleUnknownErrors: true }));
 
-app.use(async (ctx) => {
+// Unknown routes, before the routes
+app.use(KitKoaNotFoundHandler());
+
+app.use(async (ctx, next) => {
   if (ctx.path === "/api/users") {
     throw new BadRequestError("Query parameter missing");
   }
-  throw new NotFoundError("Route not found");
+  await next();
 });
 
 app.listen(3000);
@@ -40,17 +43,20 @@ app.listen(3000);
 Returns or registers a Koa middleware: `(ctx: Context, next: Next) => Promise<void>`.
 - If a Koa app is passed as the first parameter, it calls `app.use()` automatically.
 - Otherwise, returns standard middleware for `app.use(KitKoaMiddleware(options))`.
+Sets the result of `serializeKitError()`: `ctx.status`, headers (`WWW-Authenticate`, `Allow`, `Retry-After`, ...), `ctx.type` (`application/json` or `application/problem+json`) and the JSON body.
 
 #### Options (`IKitKoaMiddlewareOptions`)
 - `log` (`boolean | ((error: unknown, ctx: Context) => void)`, default: `false`):
-  When `true`, logs via `console.error`. When a function is provided, calls custom logger.
+  When `true`, logs via `console.error`. When a function is provided, calls it with the error and the context.
 - `handleUnknownErrors` (`boolean`, default: `false`):
-  When `true`, catches non-Kit errors and assigns a structured 500 JSON response instead of re-throwing downstream.
+  When `true`, answers errors that aren't kit errors: a 4xx `status` is kept (with its message when `expose` is true), anything else is a 500 "Internal Server Error" (Problem Details when that is on). When `false`, they are rethrown to Koa.
 - `emitAppError` (`boolean`, default: `false`):
-  When `true`, emits `ctx.app.emit("error", error, ctx)` for central error listeners (Sentry, Datadog).
+  When `true`, emits `ctx.app.emit("error", error, ctx)` for the errors this middleware answers (Sentry, Datadog). Rethrown errors are emitted by Koa itself.
+
+### `KitKoaNotFoundHandler()`
+Returns a middleware that, after the downstream middleware ran, throws `new NotFoundError(undefined, undefined, ctx.path)` when the status is still 404 and there is no body. Register it right after `KitKoaMiddleware`, before the routes.
 
 ## Safety Rules for AI Agents
-1. Place `app.use(KitKoaMiddleware(...))` at the very beginning of the middleware pipeline to wrap all downstream handlers.
-2. Throw errors directly from `http-error-kit` (e.g., `throw new NotFoundError(...)`) inside downstream handlers.
-3. Koa async functions automatically catch thrown errors and return control up the onion stack.
-
+1. Register `KitKoaMiddleware(...)` first, then `app.use(KitKoaNotFoundHandler())`, then the routes.
+2. Throw errors from `http-error-kit` (e.g., `throw new NotFoundError(...)`) inside downstream handlers; set extra response headers with `.setHeader(name, value)`.
+3. Use `handleUnknownErrors: true` in production so every error gets a JSON body.
