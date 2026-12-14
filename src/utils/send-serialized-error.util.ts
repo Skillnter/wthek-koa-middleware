@@ -15,6 +15,8 @@ export const sendSerializedError = (
 ): void => {
   ctx.status = out.status;
   ctx.set(out.headers);
-  ctx.type = out.contentType;
   ctx.body = JSON.stringify(out.body);
+  // After the body: on Node 24, Koa 2.0 replaces the type with text/plain
+  // when a string body is set (it reads `res._headers`, which Node removed).
+  ctx.type = out.contentType;
 };

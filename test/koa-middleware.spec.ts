@@ -15,6 +15,7 @@ import {
   KitKoaNotFoundHandler,
   type IKitKoaMiddlewareOptions,
 } from "../src";
+import { sendSerializedError } from "../src/utils";
 import { request } from "./helpers";
 
 const versions: [string, () => Koa2][] = [
@@ -377,5 +378,29 @@ describe.each(versions)("%s", (_name, createApp) => {
       await request(app, "/r").catch(() => undefined);
       expect(errors[0]).toBeInstanceOf(Error);
     });
+  });
+});
+
+// Koa 2.0 on Node 24 sets text/plain whenever a string body is set, even when
+// a type was set before.
+describe("sendSerializedError", () => {
+  it("sets the content type after the body", () => {
+    const headers: Record<string, string> = {};
+    const ctx = {
+      set: (h: Record<string, string>) => Object.assign(headers, h),
+      set type(value: string) {
+        headers["content-type"] = value;
+      },
+      set body(_value: string) {
+        headers["content-type"] = "text/plain; charset=utf-8";
+      },
+    } as unknown as Context;
+    sendSerializedError(ctx, {
+      status: 404,
+      headers: {},
+      contentType: "application/problem+json",
+      body: { status: 404 },
+    });
+    expect(headers["content-type"]).toBe("application/problem+json");
   });
 });
