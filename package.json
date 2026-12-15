@@ -1,21 +1,32 @@
 {
   "name": "@wthek/koa-middleware",
-  "version": "1.1.0",
-  "description": "Production-safe Koa error-handling middleware for http-error-kit. Maps KitHttpError instances to structured JSON responses with correct HTTP status codes and optional logging.",
+  "version": "2.0.0",
+  "description": "Koa error-handling middleware for http-error-kit. Sends kit errors with their status, headers and JSON or Problem Details body, masks unknown errors, and answers unknown routes in the same format. Koa 2 and 3.",
   "main": "dist/index.js",
+  "module": "dist/esm/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
   "scripts": {
     "test": "jest --config jest.config.ts",
-    "build": "tsc --build",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --build && npm run build:esm",
+    "build:esm": "tsc -p tsconfig.esm.json && node scripts/fix-esm-imports.mjs",
     "coverage": "jest --coverage --config jest.config.ts",
+    "lint": "eslint src/",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepublishOnly": "npm run test && npm run build"
   },
   "repository": {
@@ -61,35 +72,37 @@
     "url": "https://github.com/Skillnter/wthek-koa-middleware/issues"
   },
   "homepage": "https://github.com/Skillnter/wthek-koa-middleware#readme",
-  "dependencies": {
-    "http-error-kit": "^1.5.0",
-    "http-response-status-code": "^1.9.0"
-  },
   "peerDependencies": {
+    "http-error-kit": "^2.0.0",
     "koa": "^2.0.0 || ^3.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/koa": "^2.15.0",
     "@types/node": "^22.13.4",
-    "@types/supertest": "^6.0.2",
     "@typescript-eslint/eslint-plugin": "^8.22.0",
-    "eslint": "^8.57.1",
+    "@typescript-eslint/parser": "^8.22.0",
+    "eslint": "^8.57.0",
     "eslint-plugin-security": "^3.0.1",
+    "http-error-kit": "^2.0.0",
     "jest": "^29.7.0",
     "koa": "^2.15.3",
-    "supertest": "^7.0.0",
+    "koa3": "npm:koa@^3.0.0",
+    "prettier": "3.10.2",
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",
     "tslib": "^2.8.1",
     "typescript": "^5.7.3"
   },
   "publishConfig": {
-    "@skillnter:registry": "https://npm.pkg.github.com/"
+    "@skillnter:registry": "https://npm.pkg.github.com/",
+    "access": "public",
+    "provenance": true
   },
   "files": [
-    "dist/index.js",
-    "dist/index.d.ts",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/esm/package.json",
     "llms.txt",
     "LICENSE"
   ],
@@ -112,8 +125,7 @@
     },
     {
       "type": "paypal",
-      "url": "https://paypal.me/skillhimanshubansal"
+      "url": "https://www.paypal.com/paypalme/skillnte"
     }
   ]
 }
-
