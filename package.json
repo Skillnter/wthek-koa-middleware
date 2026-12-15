@@ -22,7 +22,7 @@
   "scripts": {
     "test": "jest --config jest.config.ts",
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --build && npm run build:esm",
-    "build:esm": "tsc -p tsconfig.esm.json && node scripts/fix-esm-imports.cjs",
+    "build:esm": "tsc -p tsconfig.esm.json && node scripts/fix-esm-imports.mjs",
     "coverage": "jest --coverage --config jest.config.ts",
     "lint": "eslint src/",
     "format": "prettier --write .",

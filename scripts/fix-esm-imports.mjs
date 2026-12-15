@@ -5,11 +5,15 @@
 // Specifiers are found with the TypeScript parser, not a regular expression, so
 // code inside strings and comments (generated snippets, JSDoc usage examples such
 // as import { AppModule } from "./app.module") is left as written.
-const fs = require("fs");
-const path = require("path");
-const ts = require("typescript");
+// Build script: every path comes from walking this package's own dist/esm.
+/* eslint-disable security/detect-non-literal-fs-filename */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
-const root = path.join(__dirname, "..", "dist", "esm");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..", "dist", "esm");
 
 function resolve(dir, spec, declaration) {
   const bare = spec.replace(/\/$/, "");
